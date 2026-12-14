@@ -399,3 +399,37 @@ def test_custom_tonddata_type(ndcube_2d_ln_lt):
     assert new_ndd.spam == "Eggs"
     assert new_ndd.data is ndc.data
     assert new_ndd.wcs is ndc.wcs
+
+
+def test_new_instance_subclass_rejecting_psf(ndcube_2d_ln_lt):
+    class StrictSubCube(NDCube):
+        def __init__(self, data, wcs=None, **kwargs):
+            unknown = set(kwargs) - {
+                "unit",
+                "uncertainty",
+                "meta",
+                "mask",
+                "copy",
+                "extra_coords",
+            }
+            if unknown:
+                raise ValueError(f"Initializer contains unknown arguments(s): {unknown}")
+            super().__init__(data, wcs=wcs, **kwargs)
+
+    cube = StrictSubCube(ndcube_2d_ln_lt.data, wcs=ndcube_2d_ln_lt.wcs, unit=u.m)
+    squared = cube ** 2
+    assert isinstance(squared, StrictSubCube)
+    np.testing.assert_allclose(squared.data, ndcube_2d_ln_lt.data ** 2)
+    assert squared.unit == u.m ** 2
+
+    negated = -cube
+    assert isinstance(negated, StrictSubCube)
+    np.testing.assert_allclose(negated.data, -ndcube_2d_ln_lt.data)
+
+
+def test_new_instance_preserves_non_none_psf(ndcube_2d_ln_lt):
+    psf = np.ones((2, 2))
+    cube = NDCube(ndcube_2d_ln_lt.data, wcs=ndcube_2d_ln_lt.wcs, psf=psf)
+    out = cube ** 2
+    assert out.psf is not cube.psf
+    np.testing.assert_allclose(out.psf, psf)

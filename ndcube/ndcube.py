@@ -963,6 +963,9 @@ class NDCube(NDCubeBase):
         # we only pass in the parameters that are valid for the NDData
         params = list(inspect.signature(astropy.nddata.NDData).parameters)
         full_kwargs = {x: new_kwargs.pop(x) for x in params & new_kwargs.keys()}
+        # Omit unset psf so subclasses rejecting unknown NDData kwargs still work
+        if full_kwargs.get('psf') is None:
+            full_kwargs.pop('psf', None)
         # We Explicitly DO NOT deepcopy any data
         full_kwargs['data'] = self.data
         full_kwargs.update(kwargs)
